@@ -145,3 +145,4 @@ __marimo__/
 data/
 src/checkpoints/
 checkpoints/
+logs/
