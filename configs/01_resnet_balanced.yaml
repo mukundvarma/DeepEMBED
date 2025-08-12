@@ -1,0 +1,35 @@
+# example config.yaml
+model:
+  type: resnet         # "mlp" | "resnet" | "sgc"
+  hidden_dim: 256
+  use_metadata: false
+
+training:
+  save_path: checkpoints
+  epochs: 50
+  batch_size: 64
+  lr: 0.001
+  mask_ratio: 0.2
+  seed: 42
+
+data:
+  taxa_train_parquet: ../data/X_train.pq
+  taxa_val_parquet: ../data/X_val.pq
+  meta_train_parquet: data/meta_train.parquet
+  meta_val_parquet: data/meta_val.parquet
+  index_col_name: null
+
+loss:
+  type: balanced       # "weighted" | "magnitude" | "balanced"
+  zero_weight: 0.5
+  nonzero_weight: 1.0
+  mw_a: 0.1
+  mw_b: 0.9
+  mw_gamma: 1.0
+  bins: 20
+  min_count: 1.0
+  pow: 1.0
+
+graph:
+  knn_topk: 10
+  graph_calib_max_rows: 20000

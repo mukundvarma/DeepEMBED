@@ -1,0 +1,7 @@
+2025-08-11 20:24:13,452 INFO: Starting training: mlp model without metadata
+2025-08-11 20:24:13,452 INFO: Loss type: weighted
+2025-08-11 20:26:54,463 INFO: Epoch 001 | train_loss=0.9659 | val_loss=0.9418
+2025-08-11 20:29:21,218 INFO: Epoch 002 | train_loss=0.9216 | val_loss=0.9182
+2025-08-11 20:31:45,641 INFO: Epoch 003 | train_loss=0.9110 | val_loss=0.9603
+2025-08-11 20:34:04,102 INFO: Epoch 004 | train_loss=0.8926 | val_loss=1.0350
+2025-08-11 20:50:19,055 INFO: Epoch 005 | train_loss=0.8718 | val_loss=1.0481

@@ -1,0 +1,34 @@
+name: py-r-env
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  # Core languages
+  - python=3.11
+  - r-base
+
+  # Minimal R packages for data work
+  - r-ggplot2
+  - r-dplyr
+  - r-tidyr
+  - r-readr
+
+  # R kernel for Jupyter
+  - r-irkernel
+
+  # Python–R bridge
+  - rpy2
+
+  # JupyterLab + Python kernel + widgets
+  - jupyterlab
+  - notebook
+  - ipykernel
+  - ipywidgets
+
+  # Ensure pip is available
+  - pip
+
+  # Install Python packages from requirements.txt
+  - pip:
+      - -r requirements.txt
+
