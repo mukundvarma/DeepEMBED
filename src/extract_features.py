@@ -1,7 +1,7 @@
 # Imports for Feature Extraction
 import torch
 import numpy as np
-from mtm_model import MaskedTaxaModel
+from src.model import MaskedTaxaModel
 
 # Check if MPS (Metal Performance Shaders) is available for Apple Silicon GPU
 device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")

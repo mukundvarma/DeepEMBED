@@ -19,6 +19,14 @@ from datasets import ParquetMatrixIterableDataset
 # Config
 # --------------------
 def load_config():
+    """
+    Parse command line arguments and load YAML config.
+
+    Returns
+    -------
+    dict
+        Configuration dictionary loaded from YAML file.
+    """
     parser = argparse.ArgumentParser(description="Train MTM model")
     parser.add_argument('--config', type=str, required=True, help='Path to YAML config file')
     args = parser.parse_args()
@@ -88,6 +96,21 @@ logging.basicConfig(
 )
 
 def iterate_minibatches_from_loader(loader, use_meta: bool):
+    """
+    Yield minibatches from a DataLoader.
+
+    Parameters
+    ----------
+    loader : DataLoader
+        DataLoader yielding batches.
+    use_meta : bool
+        Whether to yield metadata along with taxa data.
+
+    Yields
+    ------
+    tuple or ndarray
+        (taxa, metadata) if use_meta else taxa.
+    """
     for batch in loader:
         if use_meta:
             xb, mb = batch
@@ -99,6 +122,23 @@ def iterate_minibatches_from_loader(loader, use_meta: bool):
 def build_criterion_from_stream(loss_type: str,
                                 train_loader: DataLoader,
                                 use_meta: bool):
+    """
+    Build loss criterion, possibly using a streaming sample for bin edges.
+
+    Parameters
+    ----------
+    loss_type : str
+        Loss type ("weighted", "magnitude", "balanced").
+    train_loader : DataLoader
+        Loader for training data.
+    use_meta : bool
+        Whether metadata is used.
+
+    Returns
+    -------
+    nn.Module
+        Loss criterion.
+    """
     """
     For 'balanced' loss we need bin edges; derive min/max from a sample of y_true (X).
     """
@@ -124,13 +164,48 @@ def build_criterion_from_stream(loss_type: str,
     return BalancedMSELoss(bin_edges=edges, reduction="mean", min_count=MIN_COUNT, pow=POW)
 
 def loss_on_mask(criterion, y_pred: torch.Tensor, y_true: torch.Tensor, mask_bool: torch.Tensor) -> torch.Tensor:
+    """
+    Compute loss only on masked positions.
+
+    Parameters
+    ----------
+    criterion : nn.Module
+        Loss criterion.
+    y_pred : torch.Tensor
+        Predicted values.
+    y_true : torch.Tensor
+        Ground truth values.
+    mask_bool : torch.Tensor
+        Boolean mask (True for masked positions).
+
+    Returns
+    -------
+    torch.Tensor
+        Scalar loss.
+    """
     m = mask_bool.bool()
     if m.sum().item() == 0:
         return (y_pred - y_true).detach().new_zeros(())
     return criterion(y_pred[m], y_true[m])
 
 def collect_sample_for_graph(train_loader: DataLoader, use_meta: bool, max_rows: int) -> np.ndarray:
-    """Collect up to max_rows rows from the streaming train loader to build kNN graph."""
+    """
+    Collect up to max_rows rows from a streaming train loader for kNN graph construction.
+
+    Parameters
+    ----------
+    train_loader : DataLoader
+        Loader for training data.
+    use_meta : bool
+        Whether metadata is used.
+    max_rows : int
+        Maximum number of rows to collect.
+
+    Returns
+    -------
+    np.ndarray
+        Collected taxa matrix.
+    """
     chunks = []
     rows = 0
     for batch in train_loader:
@@ -142,7 +217,23 @@ def collect_sample_for_graph(train_loader: DataLoader, use_meta: bool, max_rows:
     return np.concatenate(chunks, axis=0)
 
 def create_loader(is_train: bool, use_metadata: bool, index_col_name: str = None):
-    """Create train/val loader with consistent parameters."""
+    """
+    Create a DataLoader for train or validation set.
+
+    Parameters
+    ----------
+    is_train : bool
+        If True, create loader for training data; else for validation data.
+    use_metadata : bool
+        Whether to include metadata.
+    index_col_name : str or None
+        Column name to drop, if any.
+
+    Returns
+    -------
+    DataLoader
+        DataLoader for the requested split.
+    """
     parquet_file = TAXA_TRAIN_PARQUET if is_train else TAXA_VAL_PARQUET
     meta_file = META_TRAIN_PARQUET if is_train else META_VAL_PARQUET
     cols_to_drop = [index_col_name] if index_col_name else None
@@ -157,7 +248,25 @@ def create_loader(is_train: bool, use_metadata: bool, index_col_name: str = None
     return DataLoader(dataset, batch_size=None, num_workers=0)
 
 def process_batch(batch_data, use_metadata: bool, mask_ratio: float, device: torch.device):
-    """Convert batch data to tensors and apply masking."""
+    """
+    Convert batch data to tensors and apply masking.
+
+    Parameters
+    ----------
+    batch_data : tuple or ndarray
+        Batch data from DataLoader.
+    use_metadata : bool
+        Whether metadata is included.
+    mask_ratio : float
+        Ratio of entries to mask.
+    device : torch.device
+        Device to move tensors to.
+
+    Returns
+    -------
+    tuple
+        (taxa_tensor, masked_taxa_tensor, mask_tensor, metadata_tensor)
+    """
     if use_metadata:
         taxa_matrix, metadata_matrix = batch_data
     else:
@@ -177,7 +286,29 @@ def process_batch(batch_data, use_metadata: bool, mask_ratio: float, device: tor
     return taxa_tensor, masked_taxa_tensor, mask_tensor, metadata_tensor
 
 def model_forward(model, masked_taxa, edge_index, metadata, model_type, use_metadata):
-    """Unified model forward pass."""
+    """
+    Unified model forward pass for all model types.
+
+    Parameters
+    ----------
+    model : nn.Module
+        The model.
+    masked_taxa : torch.Tensor
+        Masked taxa input.
+    edge_index : torch.Tensor or None
+        Edge index for graph models.
+    metadata : torch.Tensor or None
+        Metadata input.
+    model_type : str
+        Model type ("mlp", "resnet", "sgc").
+    use_metadata : bool
+        Whether metadata is used.
+
+    Returns
+    -------
+    torch.Tensor
+        Model output.
+    """
     if use_metadata:
         if model_type == "sgc":
             return model(masked_taxa, edge_index, metadata)
@@ -187,6 +318,12 @@ def model_forward(model, masked_taxa, edge_index, metadata, model_type, use_meta
     return model(masked_taxa)
 
 def main():
+    """
+    Main training loop for MTM model.
+
+    Loads data, builds model, trains, validates, and saves checkpoints.
+    Handles keyboard interrupts by saving a partial checkpoint.
+    """
     # --------------------
     # Streaming datasets
     # --------------------
